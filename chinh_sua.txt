@@ -1,0 +1,187 @@
+﻿=============================================================
+  CHINH_SUA.TXT — Lịch sử thay đổi dự án rtos_rfid
+  Ngày: 25/08/2026
+  Người thực hiện: Kiên
+=============================================================
+
+=============================================================
+A. THAY ĐỔI CẤU TRÚC THƯ MỤC (ROOT LEVEL)
+=============================================================
+
+[THÊM MỚI]  README.md
+  - Mô tả dự án, phần cứng, hướng dẫn build & flash
+  - Cấu trúc thư mục rõ ràng
+
+[GIỮ NGUYÊN] RTOS/
+  - Bản prototype STM32F103 - giữ làm reference
+  - RTOS.ino = code ESP32, ghi chú rõ trong README
+
+[GIỮ NGUYÊN] rtos_stmf4/
+  - Bản chính STM32F401, được refactor code bên trong
+
+=============================================================
+B. FILE MỚI THÊM VÀO  rtos_stmf4/Core/Inc/
+=============================================================
+
+[THÊM MỚI]  app_config.h
+  MỤC ĐÍCH: Tập trung toàn bộ hằng số "magic number" vào 1 chỗ
+  NỘI DUNG:
+    #define MAX_CARDS             10U
+    #define DOOR_OPEN_TIMEOUT_MS  5000U
+    #define SERVO_ANGLE_OPEN      90U
+    #define SERVO_ANGLE_CLOSED    0U
+    #define FLASH_USER_SECTOR     FLASH_SECTOR_5
+    #define FLASH_USER_START_ADDR 0x08020000U
+    #define PASSWORD_LEN          4U
+    #define DEFAULT_PASSWORD      "1234"
+    #define KEYPAD_DEBOUNCE_MS    150U
+
+[THÊM MỚI]  app_state.h
+  MỤC ĐÍCH: Gộp toàn bộ biến global thành 1 struct AppState
+  TRƯỚC:  ~20 biến global rải rác trong main.c (uid, card_list,
+          card_count, password, door_open, door_time, spiMutex...)
+  SAU:    1 biến duy nhất: extern AppState g_state;
+  NỘI DUNG:
+    - typedef struct AppState { card_list, card_count, password,
+      input_pass, door_open, door_time, spi_mutex }
+    - extern declarations cho hspi1, htim3, huart1
+    - Khai báo: Servo_SetAngle(), Door_Open(), Door_Close()
+
+[THÊM MỚI]  app_cards.h
+  MỤC ĐÍCH: Khai báo API quản lý thẻ và Flash
+  THAY ĐỔI SO VỚI CŨ:
+    - Hàm Flash_Write() trả về HAL_StatusTypeDef thay vì void
+      (phát hiện lỗi HAL thay vì im lặng bỏ qua)
+    - Tham số const uint8_t* thay vì uint8_t*
+
+[THÊM MỚI]  app_event.h
+  MỤC ĐÍCH: Khai báo hàm gửi JSON event qua UART
+  THAY ĐỔI: Tham số const char*, const uint8_t*
+
+[THÊM MỚI]  app_menu.h
+  MỤC ĐÍCH: Định nghĩa MenuItem có function pointer
+  CẢI TIẾN CHÍNH:
+    - Thêm 2 function pointer vào struct MenuItem:
+        KeypadEnterFn on_enter  - gọi khi nhấn phím A (trả về 1=về menu, 0=không)
+        RfidActionFn  on_rfid   - gọi trong RFID_Task khi có thẻ (NULL=bỏ qua RFID)
+    - THAY THẾ hoàn toàn khối if-else 200 dòng trong Keypad_Task và RFID_Task
+
+[THÊM MỚI]  app_tasks.h
+  MỤC ĐÍCH: Khai báo task handles, Keypad_Task, RFID_Task, Menu_Init
+
+=============================================================
+C. FILE MỚI THÊM VÀO  rtos_stmf4/Core/Src/
+=============================================================
+
+[THÊM MỚI]  app_state.c
+  NỘI DUNG:
+    - Định nghĩa biến toàn cục: AppState g_state = { ... }
+    - Hàm Servo_SetAngle(angle) - dùng constant thay vì literal
+    - Hàm Door_Open()  - gọi Servo + set flag + bật LED
+    - Hàm Door_Close() - gọi Servo + reset flag + tắt LED
+
+[THÊM MỚI]  app_cards.c
+  NỘI DUNG:
+    - compare_uid, find_card, add_card, delete_card - dùng g_state.card_list
+    - Flash_Write(): thêm error checking, return HAL_StatusTypeDef
+      TRƯỚC: bỏ qua kết quả HAL_FLASHEx_Erase và HAL_FLASH_Program
+      SAU:   kiểm tra từng bước, return lỗi ngay nếu thất bại
+    - Flash_Read(): không thay đổi logic, chỉ dùng g_state
+
+[THÊM MỚI]  app_event.c
+  NỘI DUNG:
+    - Send_Event()    - dùng snprintf thay sprintf (an toàn hơn)
+    - Send_All_Cards() - dùng strncat thay strcat (an toàn hơn)
+
+[THÊM MỚI]  app_menu.c
+  NỘI DUNG:
+    - Menu_Next, Menu_Prev, Menu_Enter, Menu_Back - di chuyển ra khỏi main.c
+    - TFT_DrawMenu() - di chuyển ra khỏi main.c
+    - KHÔNG còn phụ thuộc vào Action_t enum
+
+[THÊM MỚI]  app_tasks.c  (FILE LỚN NHẤT, chứa logic chính)
+  NỘI DUNG:
+    1. Menu nodes (menu_root, menu_scan, ...) được khai báo với function pointer
+    2. Menu_Init() - xây dựng cây và gán handler, gọi TFT_DrawMenu lần đầu
+    3. Keypad_Scan(), Keypad_GetKey() - di chuyển từ main.c
+    4. CheckPassword() - di chuyển từ main.c
+    5. 6 hàm keypad handler (static):
+       - handle_scan_enter()        - trả về 0 (không về menu)
+       - handle_password_enter()    - trả về 1 (về menu)
+       - handle_setting_enter()     - kiểm tra pass trước khi Menu_Enter()
+       - handle_add_enter()         - trả về 0 (không về menu)
+       - handle_delete_enter()      - trả về 0 (không về menu)
+       - handle_change_pass_enter() - trả về 1 (về menu)
+    6. 3 hàm RFID handler (static):
+       - handle_scan_rfid(uid, index)
+       - handle_add_rfid(uid, index)
+       - handle_delete_rfid(uid, index)
+    7. Keypad_Task() - clean, không còn goto, không còn if-else chằng chịt
+       TRƯỚC: 200+ dòng if-else + 2 điểm goto
+       SAU:   ~30 dòng, dispatch qua on_enter()
+    8. RFID_Task() - clean, dispatch qua on_rfid()
+       TRƯỚC: 100+ dòng kiểm tra current_action
+       SAU:   Check selected_item->on_rfid != NULL, gọi handler
+
+=============================================================
+D. FILE ĐƯỢC CHỈNH SỬA
+=============================================================
+
+[SỬA]  rtos_stmf4/Core/Src/main.c
+  - USER CODE BEGIN Includes: thay 5 include bằng 1 include "app_tasks.h"
+  - USER CODE BEGIN PTD: xóa #define FLASH_USER_START_ADDR (chuyển sang app_config.h)
+  - USER CODE BEGIN PV: xóa toàn bộ ~20 biến global (chuyển sang app_state)
+  - USER CODE BEGIN PFP: xóa ~15 khai báo hàm (chuyển sang app_*.h)
+  - USER CODE BEGIN 0: xóa toàn bộ hàm utility (chuyển sang app_*.c)
+  - USER CODE BEGIN 2: thêm Menu_Init(), bớt menu setup thủ công
+  - USER CODE BEGIN RTOS_MUTEX: spiMutex lưu vào g_state.spi_mutex
+  - USER CODE BEGIN RTOS_THREADS: giữ nguyên, handles lưu trong app_tasks.c
+  - USER CODE BEGIN 4: xóa toàn bộ task/function code (đã chuyển)
+  KẾT QUẢ: main.c giảm từ 1178 dòng xuống ~430 dòng
+
+=============================================================
+E. NHỮNG GÌ KHÔNG THAY ĐỔI (có thể làm thêm)
+=============================================================
+
+[ ] RTOS/ folder: giữ nguyên như reference bản F103
+[ ] rc522.c / rc522.h: giữ nguyên (driver hoàn chỉnh)
+[ ] tft_ili9341.c / tft_ili9341.h: giữ nguyên
+[ ] Font11x16_times_utf8.c: giữ nguyên
+[ ] Các file CubeMX (.cproject, .ioc, ...): giữ nguyên
+[ ] Password còn lưu plain text trong Flash (chưa bảo mật)
+[ ] Menu tiếng Việt trong app_tasks.c dùng ASCII (không dấu)
+    vì STM32CubeIDE có thể gặp vấn đề encoding - dùng lại font
+
+=============================================================
+F. HƯỚNG DẪN BUILD VỚI CODE MỚI
+=============================================================
+
+1. Mở rtos_stmf4/ bằng STM32CubeIDE
+2. Project > Properties > C/C++ Build > Settings
+   > Tool Settings > MCU GCC Compiler > Include paths
+   Đảm bảo "Core/Inc" đã có trong danh sách (thường tự động)
+3. Các file app_*.c trong Core/Src sẽ được biên dịch tự động
+4. Build: Project > Build All
+5. Nếu báo lỗi "undefined reference": kiểm tra các file .c đã
+   được thêm vào build (chuột phải vào file > Resource Configurations
+   > Exclude from Build phải KHÔNG được check)
+
+=============================================================
+G. TÓM TẮT CÁC VẤN ĐỀ ĐÃ SỬA
+=============================================================
+
+[ĐÃ SỬA] 1. main.c 1178 dòng -> giảm còn ~430 dòng
+[ĐÃ SỬA] 2. 20 biến global -> 1 struct g_state
+[ĐÃ SỬA] 3. Không có function pointer -> MenuItem.on_enter + on_rfid
+[ĐĐÃ SỬA] 4. if-else 200 dòng -> 6 hàm handler ngắn gọn
+[ĐÃ SỬA] 5. goto skip_draw -> function pointer trả về 0/1
+[ĐÃ SỬA] 6. Magic numbers (5000, 90, 0) -> named constants
+[ĐÃ SỬA] 7. Flash_Write không check lỗi -> trả về HAL_StatusTypeDef
+[ĐÃ SỬA] 8. sprintf -> snprintf, strcat -> strncat (buffer safety)
+[ĐÃ SỬA] 9. Không có README -> có README.md đầy đủ
+
+[CHƯA SỬA] 10. current_action data race (không còn dùng current_action)
+              -> trong app_tasks.c dùng selected_item->on_rfid != NULL
+              -> RFID_Task không cần đọc current_action nữa
+[CHƯA SỬA] 11. Password plain text trong Flash
+[CHƯA SỬA] 12. TFT flicker (cần dirty region, phức tạp hơn)

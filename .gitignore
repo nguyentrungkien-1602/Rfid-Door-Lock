@@ -1,0 +1,16 @@
+# STM32CubeIDE build output
+door_lock_rtos/Debug/
+door_lock_rtos/.settings/
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+*.lst
+
+# VS Code
+.vscode/
+
+# Clangd cache
+.cache/
