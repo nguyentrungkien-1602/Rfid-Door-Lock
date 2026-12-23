@@ -1,6 +1,6 @@
 ﻿# RTOS RFID Door Lock System
 
-> He thong khoa cua thong minh su dung the RFID, mat khau keypad 4x4, hien thi TFT, va ket noi IoT qua ESP32.
+> Hệ thống khóa cửa thông minh sử dụng thẻ RFID, mật khẩu keypad 4×4, hiển thị TFT và kết nối IoT qua ESP32.
 
 ---
 
@@ -21,31 +21,31 @@
 ## Cấu trúc thư mục
 
 ```
-rtos_rfid-main/
-├── README.md                        <- File này
-├── RTOS.pdf                         <- Báo cáo đồ án
-└── door_lock_rtos/                      <- Firmware STM32F401
-    ├── Core/
-    │   ├── Inc/
-    │   │   ├── app_config.h         <- Hằng số và cấu hình
-    │   │   ├── app_state.h          <- Cấu trúc trạng thái trung tâm
-    │   │   ├── app_cards.h          <- Quản lý danh sách thẻ
-    │   │   ├── app_event.h          <- Gửi JSON qua UART
-    │   │   ├── app_menu.h           <- Cây menu với function pointer
-    │   │   ├── app_tasks.h          <- Khai báo các RTOS task
-    │   │   └── ...
-    │   └── Src/
-    │       ├── main.c               <- Khởi tạo HAL + RTOS scheduler
-    │       ├── app_state.c          <- g_state, Servo, Door
-    │       ├── app_cards.c          <- CRUD thẻ + Flash R/W
-    │       ├── app_event.c          <- Send_Event, Send_All_Cards
-    │       ├── app_menu.c           <- Navigation + TFT_DrawMenu
-    │       ├── app_tasks.c          <- Keypad_Task, RFID_Task, handlers
-    │       ├── rc522.c              <- Driver RFID RC522
-    │       └── tft_ili9341.c        <- Driver màn hình TFT
-    ├── Middlewares/                  <- FreeRTOS (CMSIS-RTOS v1)
-    ├── Drivers/                      <- STM32 HAL
-    └── door_lock_rtos.ioc               <- CubeMX project file
+Rfid-Door-Lock/
+├── Core/
+│   ├── Inc/
+│   │   ├── app_config.h         <- Hằng số và cấu hình
+│   │   ├── app_state.h          <- Cấu trúc trạng thái trung tâm
+│   │   ├── app_cards.h          <- Quản lý danh sách thẻ
+│   │   ├── app_event.h          <- Gửi JSON qua UART
+│   │   ├── app_menu.h           <- Cây menu với function pointer
+│   │   ├── app_tasks.h          <- Khai báo các RTOS task
+│   │   └── ...
+│   ├── Src/
+│   │   ├── main.c               <- Khởi tạo HAL + RTOS scheduler
+│   │   ├── app_state.c          <- g_state, Servo, Door
+│   │   ├── app_cards.c          <- CRUD thẻ + Flash R/W
+│   │   ├── app_event.c          <- Send_Event, Send_All_Cards
+│   │   ├── app_menu.c           <- Navigation + TFT_DrawMenu
+│   │   ├── app_tasks.c          <- Keypad_Task, RFID_Task, handlers
+│   │   ├── rc522.c              <- Driver RFID RC522
+│   │   ├── tft_ili9341.c        <- Driver màn hình TFT
+│   │   └── ...
+│   └── Startup/                 <- Mã khởi động STM32F401
+├── Drivers/                     <- STM32 HAL
+├── Middlewares/                 <- FreeRTOS (CMSIS-RTOS v1)
+├── STM32F401RCTX_FLASH.ld       <- Linker script
+└── rtos_stmf4.ioc               <- CubeMX project file
 ```
 
 ---
@@ -63,14 +63,11 @@ rtos_rfid-main/
 
 ## Build & Flash
 
-1. Mở `door_lock_rtos/` bằng **STM32CubeIDE**
+1. Trong **STM32CubeIDE**, chọn `File > Import > Existing Projects into Workspace` và trỏ tới thư mục kho
 2. Build: `Project > Build All`
 3. Flash: `Run > Debug` hoặc dùng ST-Link
 
-Nạp code ESP32 (Arduino IDE):
-- Mở `RTOS/RTOS.ino`
-- Sửa `ssid` và `password` WiFi, `token` ThingsBoard
-- Flash vào ESP32
+Mã nguồn cho ESP32 chưa có trong kho này.
 
 ---
 

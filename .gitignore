@@ -1,6 +1,7 @@
 # STM32CubeIDE build output
-door_lock_rtos/Debug/
-door_lock_rtos/.settings/
+Debug/
+Release/
+.settings/
 *.o
 *.d
 *.elf
