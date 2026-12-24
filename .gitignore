@@ -15,3 +15,7 @@ Release/
 
 # Clangd cache
 .cache/
+
+.clangd
+.mxproject
+*.launch
